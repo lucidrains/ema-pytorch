@@ -67,8 +67,8 @@ class EMA(Module):
         min_value (float): The minimum EMA decay rate. Default: 0.
     """
 
-    def __new__(cls, model, *args, **kwargs):
-        if not isinstance(model, Module):
+    def __new__(cls, model = None, *args, **kwargs):
+        if exists(model) and not isinstance(model, Module):
             return EMAPytree(model, *args, **kwargs)
 
         return super().__new__(cls)

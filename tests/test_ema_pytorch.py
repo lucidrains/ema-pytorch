@@ -125,3 +125,16 @@ def test_ema_tensor_detach_and_device():
     ema_tensor1, ema_tensor2 = ema.ema_model
     assert not ema_tensor1.requires_grad
     assert not ema_tensor2.requires_grad
+
+def test_nested_ema_deepcopy():
+    class Parent(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.net = nn.Linear(8, 8)
+            self.ema_net = EMA(self.net, beta = 0.9, include_online_model = False, update_after_step = 0, update_every = 1)
+
+    parent = Parent()
+    outer = EMA(parent, beta = 0.9, include_online_model = False, update_after_step = 0, update_every = 1)
+    outer.update()
+
+    assert outer.ema_model.ema_net.model is outer.ema_model.net
