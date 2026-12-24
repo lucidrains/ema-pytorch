@@ -101,6 +101,36 @@ def test_ema_tensor_pytree():
     expected_w = 0.5 * old_ema_w + 0.5 * online_tree['w']
     assert torch.allclose(ema.ema_model['w'], expected_w)
 
+def test_ema_pytree_non_float_tensors():
+
+    online_tree = {
+        'w': torch.randn(10, 10),
+        'count': torch.tensor(0),
+        'mask': torch.zeros(10, dtype = torch.bool)
+    }
+
+    ema = EMA(
+        online_tree,
+        beta = 0.5,
+        min_value = 0.5,
+        update_after_step = 0,
+        update_every = 1
+    )
+
+    ema.update()
+
+    with torch.no_grad():
+        online_tree['w'].add_(torch.ones(10, 10))
+        online_tree['count'].add_(3)
+        online_tree['mask'].fill_(True)
+
+    old_ema_w = ema.ema_model['w'].clone()
+    ema.update()
+
+    assert torch.allclose(ema.ema_model['w'], 0.5 * old_ema_w + 0.5 * online_tree['w'])
+    assert ema.ema_model['count'].item() == 3
+    assert ema.ema_model['mask'].all()
+
 def test_ema_tensor_detach_and_device():
     tensor1 = torch.randn(10, 10, requires_grad = True)
     tensor2 = torch.randn(10, 10, requires_grad = True)

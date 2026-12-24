@@ -170,8 +170,16 @@ class EMAPytree(Module):
         online_tensors, _ = pytree_pkg.tree_flatten(current_pytree)
 
         for ma_tensor, online_tensor in zip(ema_tensors, online_tensors):
-            if is_tensor(ma_tensor) and is_tensor(online_tensor):
-                self.inplace_lerp(ma_tensor.data, online_tensor.detach(), 1. - current_decay)
+            if not (is_tensor(ma_tensor) and is_tensor(online_tensor)):
+                continue
+
+            # integer and bool tensors cannot be lerped, copy them over instead
+
+            if not (torch.is_floating_point(ma_tensor) or torch.is_complex(ma_tensor)):
+                self.inplace_copy(ma_tensor.data, online_tensor.detach())
+                continue
+
+            self.inplace_lerp(ma_tensor.data, online_tensor.detach(), 1. - current_decay)
 
     def __call__(self, *args, **kwargs):
         if callable(self.ema_pytree):
