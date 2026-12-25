@@ -135,7 +135,10 @@ class KarrasEMA(Module):
 
     @property
     def beta(self):
-        return (1. - 1. / (self.step.item() + 1.)) ** (1. + self.gamma)
+        # the decay is applied once every `update_every` steps, so it has to cover all the steps since the previous application
+        step = self.step.item()
+        interval = min(self.update_every, max(step, 1))
+        return (1. - interval / (step + 1.)) ** (1. + self.gamma)
 
     def eval(self):
         return self.ema_model.eval()
