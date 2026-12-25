@@ -3,7 +3,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ema_pytorch import EMA, EMAPytree, EMATensor, PostHocEMA
+import pytest
+
+from ema_pytorch import EMA, EMAPytree, EMATensor, KarrasEMA, PostHocEMA
 
 def exists(val):
     return val is not None
@@ -138,3 +140,21 @@ def test_nested_ema_deepcopy():
     outer.update()
 
     assert outer.ema_model.ema_net.model is outer.ema_model.net
+
+@pytest.mark.parametrize('update_every', (1, 10, 100))
+def test_karras_ema_profile_does_not_depend_on_update_every(update_every):
+    gamma, num_steps = 6.94, 2000
+
+    model = torch.nn.Linear(1, 1, bias = False)
+    ema = KarrasEMA(model, gamma = gamma, update_every = update_every)
+
+    for step in range(num_steps + 1):
+        with torch.no_grad():
+            model.weight.fill_(step)
+
+        ema.update()
+
+    # the power function average of theta(t) = t is t * (gamma + 1) / (gamma + 2)
+    expected = num_steps * (gamma + 1) / (gamma + 2)
+
+    assert abs(ema.ema_model.weight.item() - expected) / expected < 0.05
