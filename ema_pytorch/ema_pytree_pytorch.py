@@ -75,9 +75,13 @@ class EMAPytree(Module):
 
         self.online_pytree = [pytree] # hack to avoid being registered as submodule if it happens to be one
 
-        # handle callable returning ema module
+        # handle factories without invoking modules or registered pytree nodes
 
-        if not exists(ema_pytree) and callable(ema_pytree):
+        if (
+            callable(ema_pytree) and
+            not isinstance(ema_pytree, Module) and
+            isinstance(pytree_pkg.tree_flatten(ema_pytree)[1], pytree_pkg.LeafSpec)
+        ):
             ema_pytree = ema_pytree()
 
         self.ema_pytree = ema_pytree
