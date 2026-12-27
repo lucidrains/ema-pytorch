@@ -1,4 +1,6 @@
 from __future__ import annotations
+from typing import NamedTuple
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -158,3 +160,46 @@ def test_karras_ema_profile_does_not_depend_on_update_every(update_every):
     expected = num_steps * (gamma + 1) / (gamma + 2)
 
     assert abs(ema.ema_model.weight.item() - expected) / expected < 0.05
+
+@pytest.mark.parametrize('ema_class', (EMA, EMAPytree))
+def test_ema_pytree_factory(ema_class):
+    online = {'w': torch.tensor([1.], requires_grad = True)}
+    shadow = {'w': torch.tensor([99.], requires_grad = True)}
+    calls = []
+
+    def factory():
+        calls.append(True)
+        return shadow
+
+    ema = ema_class(online, ema_pytree = factory, beta = 0.5, min_value = 0.5, update_after_step = 0, update_every = 1)
+
+    assert len(calls) == 1
+    assert ema.ema_model is shadow
+    assert not shadow['w'].requires_grad
+
+    ema.update()
+    with torch.no_grad():
+        online['w'].fill_(3.)
+    ema.update()
+
+    assert ema() is shadow
+    assert len(calls) == 1
+    torch.testing.assert_close(shadow['w'], torch.tensor([2.]))
+
+def test_ema_callable_pytree_is_not_factory():
+    class CallableTree(NamedTuple):
+        weight: torch.Tensor
+
+        def __call__(self, x):
+            return self.weight * x
+
+    online = CallableTree(torch.tensor([1.]))
+    shadow = CallableTree(torch.tensor([99.]))
+    ema = EMA(online, ema_pytree = shadow, beta = 0.5, min_value = 0.5, update_after_step = 0, update_every = 1)
+
+    assert ema.ema_model is shadow
+    ema.update()
+    online.weight.fill_(3.)
+    ema.update()
+
+    torch.testing.assert_close(ema(torch.tensor([3.])), torch.tensor([6.]))
