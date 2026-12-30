@@ -59,6 +59,34 @@ def test_readme_post_hoc_ema():
 
     assert synthesized_ema_output.shape == (1, 512)
 
+def test_post_hoc_checkpoint_preserves_counters(tmp_path):
+    net = nn.BatchNorm1d(2)
+    net.num_batches_tracked.fill_(70001)
+    emas = PostHocEMA(net, gammas = (1., 2.), checkpoint_folder = tmp_path, update_every = 1)
+
+    # Cross the float16 range without running an entire training loop.
+    for ema in emas.ema_models:
+        ema.step.fill_(69999)
+    emas.update()
+
+    state = torch.load(tmp_path / '0.70000.pt', weights_only = True)
+    assert state['ema_model.weight'].dtype == torch.float16
+    torch.testing.assert_close(state['step'], emas.step)
+    torch.testing.assert_close(state['initted'], emas.ema_models[0].initted)
+    torch.testing.assert_close(state['ema_model.num_batches_tracked'], net.num_batches_tracked)
+
+def test_post_hoc_synthesis_preserves_complex_weights(tmp_path):
+    net = nn.Linear(1, 1, bias = False, dtype = torch.complex64)
+    with torch.no_grad():
+        net.weight.fill_(1 + 2j)
+
+    emas = PostHocEMA(net, gammas = (1., 2.), checkpoint_folder = tmp_path, checkpoint_every_num_steps = 1)
+    emas.update()
+
+    # Synthesizing a stored profile should recover its weights, including phase.
+    restored = emas.synthesize_ema_model(gamma = 1.)
+    torch.testing.assert_close(restored.ema_model.weight, net.weight)
+
 def test_readme_switch_ema():
     net = nn.Linear(512, 512)
 

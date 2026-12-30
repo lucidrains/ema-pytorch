@@ -95,6 +95,8 @@ synthesized_ema_output = synthesized_ema(data)
 
 ```
 
+`PostHocEMA` saves real floating-point tensors in `checkpoint_dtype` (default `torch.float16`). Integer counters and boolean flags keep their original dtypes. Complex tensors keep their original dtype unless you choose a complex checkpoint dtype.
+
 For testing out the claims of a free lunch from the <a href="https://arxiv.org/abs/2402.09240">`Switch EMA`</a> paper, just set `update_model_with_ema_every` as so
 
 ```python
