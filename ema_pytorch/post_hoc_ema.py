@@ -354,10 +354,14 @@ class PostHocEMA(Module):
             filename = f'{ind}.{step}.pt'
             path = self.checkpoint_folder / filename
 
-            pkg = {
-                k: v.to(device = 'cpu', dtype = self.checkpoint_dtype, copy = True)
-                for k, v in ema_model.state_dict().items()
-            }
+            # Preserve counters and flags, and never discard imaginary components.
+            pkg = {}
+            for name, tensor in ema_model.state_dict().items():
+                cast = tensor.is_floating_point() or (
+                    tensor.is_complex() and exists(self.checkpoint_dtype) and self.checkpoint_dtype.is_complex
+                )
+                dtype = self.checkpoint_dtype if cast else tensor.dtype
+                pkg[name] = tensor.to(device = 'cpu', dtype = dtype, copy = True)
 
             torch.save(pkg, str(path))
 
